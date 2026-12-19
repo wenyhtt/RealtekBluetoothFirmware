@@ -154,6 +154,7 @@ public:
     const char *getFirmwareName() const { return m_loadedFwName; }
     const char *getHwInfo() const { return m_icInfo ? m_icInfo->hw_info : "unknown"; }
     uint8_t getRomVersion() const { return m_romVersion; }
+    void publishUploadInfo(IOService *service) const;
 
     static int parseFirmwareBuffer(const RtlIdTableEntry *icInfo,
                                    uint8_t romVersion,
@@ -192,6 +193,10 @@ private:
     uint8_t m_romVersion {0};
     uint8_t m_keyId {0};
     int m_projectId {-1};
+    uint16_t m_vendor {0}, m_product {0};
+    uint16_t m_hciAfter {0}, m_lmpAfter {0};
+    uint32_t m_patchBytes {0}, m_cfgAvailable {0}, m_cfgSent {0};
+    bool m_uploadConfirmed {false};
     char m_loadedFwName[64] {0};
 };
 

@@ -164,6 +164,7 @@ void RealtekBluetoothFirmware::publishReg(bool isSucceed,
             m_pDevice->setProperty("hw_info", hwInfo);
         }
         setProperty("rom_version", (unsigned long long)romVersion, 8);
+        m_pBtRealtek->publishUploadInfo(this);
     }
     // Set IORegistry entry name on macOS 12+ (matching IntelBluetoothFirmware), while keeping
     // the hardware "USB Product Name" property intact so BlueToolFixup's Found_USB_Dongle patch

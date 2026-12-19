@@ -13,6 +13,7 @@
 #include "BtRealtek.hpp"
 #include "FwData.h"
 #include "Log.h"
+#include "UploadPolicy.hpp"
 
 #define super OSObject
 OSDefineMetaClassAndStructors(BtRealtek, OSObject)
@@ -592,6 +593,10 @@ bool BtRealtek::initWithDevice(IOService *client, IOUSBHostDevice *dev)
     if (!super::init()) {
         return false;
     }
+    if (const auto *desc = dev->getDeviceDescriptor()) {
+        m_vendor = USBToHost16(desc->idVendor);
+        m_product = USBToHost16(desc->idProduct);
+    }
     m_pUSBDeviceController = new USBDeviceController();
     if (!m_pUSBDeviceController) {
         return false;
@@ -846,7 +851,7 @@ bool BtRealtek::downloadFirmware(const uint8_t *data, uint32_t fwLen)
             return false;
         }
 
-        data += RTL_FRAG_LEN;
+        data += fragLen;
     }
 
     HciRpReadLocalVersion ver {};
@@ -856,7 +861,29 @@ bool BtRealtek::downloadFirmware(const uint8_t *data, uint32_t fwLen)
     }
     RTLog("Firmware operational! New version: hci_rev=0x%04x lmp_subver=0x%04x\n",
           le16_to_cpu(ver.hci_rev), le16_to_cpu(ver.lmp_subver));
+    m_hciAfter = le16_to_cpu(ver.hci_rev);
+    m_lmpAfter = le16_to_cpu(ver.lmp_subver);
+    m_uploadConfirmed = true;
     return true;
+}
+
+void BtRealtek::publishUploadInfo(IOService *service) const
+{
+    if (m_vendor != 0x0bda || m_product != 0xc822)
+        return;
+    service->setProperty("RTBTBuild", RTBT_OMIT_EMPTY_CONFIG ? "B-skip-empty" : "A-control");
+    service->setProperty("RTBTUploadConfirmed", m_uploadConfirmed);
+    if (!m_uploadConfirmed)
+        return;
+    service->setProperty("RTBTHCIRevision", m_hciAfter, 16);
+    service->setProperty("RTBTLMPSubversion", m_lmpAfter, 16);
+    if (m_projectId < 0)
+        return;
+    service->setProperty("RTBTProjectID", (uint32_t)m_projectId, 32);
+    service->setProperty("RTBTPatchBytes", m_patchBytes, 32);
+    service->setProperty("RTBTConfigAvailable", m_cfgAvailable, 32);
+    service->setProperty("RTBTConfigSent", m_cfgSent, 32);
+    service->setProperty("RTBTUploadBytes", m_patchBytes + m_cfgSent, 32);
 }
 
 bool BtRealtek::setupRtl8723a(OSData *fwData)
@@ -892,6 +919,13 @@ bool BtRealtek::setupRtl8723b(OSData *fwData, OSData *cfgData)
     }
 
     uint32_t cfgLen = cfgData ? cfgData->getLength() : 0;
+    m_patchBytes = (uint32_t)parsedLen;
+    m_cfgAvailable = cfgLen;
+    if (RTBT::omitConfig(m_vendor, m_product, m_romVersion, m_projectId,
+                         m_icInfo->config_needed,
+                         cfgData ? (const uint8_t *)cfgData->getBytesNoCopy() : nullptr, cfgLen))
+        cfgLen = 0;
+    m_cfgSent = cfgLen;
     uint32_t totalLen = (uint32_t)parsedLen + cfgLen;
     uint8_t *uploadBuf = parsedBuf;
     uint32_t uploadAllocSize = parsedAllocSize;

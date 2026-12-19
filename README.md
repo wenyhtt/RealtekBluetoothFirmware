@@ -100,7 +100,7 @@ ioreg -r -c IOUSBHostDevice -l | grep -E "RealtekFirmwareLoaded|fw_name|hw_info"
 
 1. Clone the repository and fetch [MacKernelSDK](https://github.com/acidanthera/MacKernelSDK):
    ```bash
-   git clone https://github.com/Nguyen12345tt/RealtekBluetoothFirmware.git
+   git clone https://github.com/wenyhtt/RealtekBluetoothFirmware.git
    cd RealtekBluetoothFirmware
    git clone --depth=1 https://github.com/acidanthera/MacKernelSDK.git
    ```
@@ -110,6 +110,27 @@ ioreg -r -c IOUSBHostDevice -l | grep -E "RealtekFirmwareLoaded|fw_name|hw_info"
    chmod +x scripts/fw_gen.sh
    xcodebuild -project RealtekBluetoothFirmware.xcodeproj -alltargets -configuration Release
    ```
+
+### Comparing firmware uploads on RTL8822CE
+
+With Xcode and MacKernelSDK installed, run these commands from the repository
+root to build both x86_64 firmware kexts and test them with a mock USB transport.
+
+```sh
+bash scripts/build-comparison.sh
+python3 scripts/test-comparison.py
+```
+
+The default build (`A-control`) sends the firmware and optional configuration.
+`B-skip-empty` sets `RTBT_OMIT_EMPTY_CONFIG=1` and skips only the empty six-byte
+optional configuration on USB `0bda:c822`, ROM 3, project 13. Both variants
+preserve required and nonempty configurations.
+
+The build used for the successful pairing test with RealtekRTL8822C 0.0.7 is
+`build/B-skip-empty/Release/RealtekBluetoothFirmware.kext`. The test did
+not establish whether skipping the empty configuration was necessary.
+After booting, check the active variant and upload size with
+`ioreg -r -c RealtekBluetoothFirmware -l -w0 | grep RTBT`.
 
 ---
 
