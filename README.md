@@ -126,7 +126,7 @@ The default build (`A-control`) sends the firmware and optional configuration.
 optional configuration on USB `0bda:c822`, ROM 3, project 13. Both variants
 preserve required and nonempty configurations.
 
-The build used for the successful pairing test with RealtekRTL8822C 0.0.7 is
+The build used for the successful pairing test with RealtekRTL8822C is
 `build/B-skip-empty/Release/RealtekBluetoothFirmware.kext`. The test did
 not establish whether skipping the empty configuration was necessary.
 After booting, check the active variant and upload size with
